@@ -14,7 +14,7 @@ import { LayoutList } from "./components/LayoutList";
 import { LayoutEditor, type RuleFocusRequest } from "./components/LayoutEditor";
 import { SymbolPalette } from "./components/SymbolPalette";
 import { ConvertPage } from "./components/ConvertPage";
-import { MarkersPage } from "./components/MarkersPage";
+import { SubtitlesPage } from "./components/SubtitlesPage";
 import { TransformPage } from "./components/TransformPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { DonateModal } from "./components/DonateModal";
@@ -74,7 +74,7 @@ export default function App() {
         if (
           sec === "layouts" ||
           sec === "convert" ||
-          sec === "markers" ||
+          sec === "subs" ||
           sec === "transform" ||
           sec === "settings"
         ) {
@@ -376,7 +376,15 @@ export default function App() {
               }
             />
           )}
-          {section === "markers" && <MarkersPage />}
+          {section === "subs" && (
+            <SubtitlesPage
+              layout={draft}
+              assSrtPrefs={state.assSrtPrefs ?? DEFAULT_ASS_SRT_PREFS}
+              onAssSrtPrefsChange={(prefs) =>
+                void window.transcribator.setAssSrtPrefs(prefs).then(applyState)
+              }
+            />
+          )}
           {section === "transform" && <TransformPage />}
           {section === "settings" && (
             <SettingsPage

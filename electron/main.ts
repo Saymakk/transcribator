@@ -606,14 +606,17 @@ ipcMain.handle("file:openDocument", async () => {
     async (_e, suggestedName: string, content: string) => {
       const m = msg();
       const suggested = suggestedName || "markers.xml";
+      const suggestedExt = extOfPath(suggested);
       const result = await dialog.showSaveDialog({
         title: t(m, "files.saveTitle"),
         defaultPath: suggested,
         filters: [
-          {
-            name: t(m, "markers.filterMarkers"),
-            extensions: ["xml", "txt", "csv", "text"],
-          },
+          suggestedExt && suggestedExt !== "xml"
+            ? { name: suggestedExt.toUpperCase(), extensions: [suggestedExt] }
+            : {
+                name: t(m, "markers.filterMarkers"),
+                extensions: ["xml", "txt", "csv", "text"],
+              },
           { name: t(m, "files.filterAll"), extensions: ["*"] },
         ],
       });

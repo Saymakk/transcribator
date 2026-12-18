@@ -46,9 +46,7 @@ import {
 import { puntoConvert } from "../shared/punto";
 import { getPuntoPair, PUNTO_PAIRS } from "../shared/puntoPairs";
 import { loadDictPacks } from "../shared/dicts/load";
-import { videoSupportHint } from "../shared/videoFormats";
 import { useLocale } from "../i18n/LocaleContext";
-import { VideoSubsPanel } from "./VideoSubsPanel";
 
 const WRAPPER_PRESETS = ["", "[]", "{}", "()", "«»"] as const;
 const CASE_OPTIONS: AssFieldCase[] = ["as-is", "upper", "lower"];
@@ -61,9 +59,11 @@ type Props = {
   layout: Layout;
   assSrtPrefs: AssSrtPrefs;
   onAssSrtPrefsChange: (prefs: AssSrtPrefs) => void;
+  /** "subs" renders only the ASS → SRT tool, embedded in the Subtitles section. */
+  variant?: "text" | "subs";
 };
 
-type ConvertMode = "translit" | "ass-srt" | "binary" | "morse" | "video-subs" | "punto";
+type ConvertMode = "translit" | "ass-srt" | "binary" | "morse" | "punto";
 type CodeDirection = "encode" | "decode" | "auto";
 type PuntoDir = "a2b" | "b2a" | "auto";
 type LoadedItem = {
@@ -86,10 +86,16 @@ function isMontageItem(item: LoadedItem): boolean {
   return looksLikeMontage(item.text);
 }
 
-export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props) {
+export function ConvertPage({
+  layout,
+  assSrtPrefs,
+  onAssSrtPrefsChange,
+  variant = "text",
+}: Props) {
   const { t, locale } = useLocale();
+  const isSubs = variant === "subs";
   const prefs = assSrtPrefs ?? DEFAULT_ASS_SRT_PREFS;
-  const [mode, setMode] = useState<ConvertMode>("translit");
+  const [mode, setMode] = useState<ConvertMode>(isSubs ? "ass-srt" : "translit");
   const [input, setInput] = useState("");
   const [direction, setDirection] = useState<"forward" | "reverse">("forward");
   const [codeDirection, setCodeDirection] = useState<CodeDirection>("auto");
@@ -375,7 +381,6 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
     setFileName(name);
     setInput(text);
     setError(null);
-    setMode("ass-srt");
     const parsed = parseAss(text);
     setFormat((prev) => ({
       ...prev,
@@ -387,11 +392,17 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
     setMontageName(name);
     setMontageLines(lines);
     setError(null);
-    setMode("ass-srt");
   };
 
   const applyItems = (items: LoadedItem[]) => {
     if (items.length === 0) return;
+    if (!isSubs) {
+      const item = items[items.length - 1];
+      setFileName(item.name);
+      setInput(item.text);
+      setError(null);
+      return;
+    }
     let ass: LoadedItem | undefined;
     let montage: LoadedItem | undefined;
     let other: LoadedItem | undefined;
@@ -408,7 +419,6 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
       setInput(other.text);
       setError(null);
       if (looksLikeAss(other.text)) {
-        setMode("ass-srt");
         const parsed = parseAss(other.text);
         setFormat((prev) => ({
           ...prev,
@@ -525,67 +535,55 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
   };
 
   return (
-    <div className="page">
-      <div className="main-header">
-        <div>
-          <h2>{t("convert.title")}</h2>
-          <p>
-            {mode === "ass-srt"
-              ? t("convert.assLead")
-              : mode === "video-subs"
-                ? t("convert.videoLead", { formats: videoSupportHint() })
-                : mode === "punto"
-                  ? t("convert.puntoLead")
-                  : t("convert.lead", { formats: formatSupportHint(), layout: layout.name })}
-          </p>
+    <div className={isSubs ? "page subs-embedded" : "page"}>
+      {isSubs ? (
+        <p className="hint">{t("convert.assLead")}</p>
+      ) : (
+        <div className="main-header">
+          <div>
+            <h2>{t("convert.title")}</h2>
+            <p>
+              {mode === "punto"
+                ? t("convert.puntoLead")
+                : t("convert.lead", { formats: formatSupportHint(), layout: layout.name })}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="tool-toolbar">
-        <div className="row-actions">
-          <button
-            type="button"
-            className={`btn ${mode === "translit" ? "active-forward" : ""}`}
-            onClick={() => setMode("translit")}
-          >
-            {t("convert.modeTranslit")}
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === "punto" ? "active-reverse" : ""}`}
-            onClick={() => setMode("punto")}
-          >
-            {t("convert.modePunto")}
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === "ass-srt" ? "active-reverse" : ""}`}
-            onClick={() => setMode("ass-srt")}
-          >
-            {t("convert.modeAssSrt")}
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === "video-subs" ? "active-forward" : ""}`}
-            onClick={() => setMode("video-subs")}
-          >
-            {t("convert.modeVideoSubs")}
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === "binary" ? "active-forward" : ""}`}
-            onClick={() => setMode("binary")}
-          >
-            Binary
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === "morse" ? "active-reverse" : ""}`}
-            onClick={() => setMode("morse")}
-          >
-            Morse
-          </button>
-        </div>
+        {!isSubs && (
+          <div className="row-actions">
+            <button
+              type="button"
+              className={`btn ${mode === "translit" ? "active-forward" : ""}`}
+              onClick={() => setMode("translit")}
+            >
+              {t("convert.modeTranslit")}
+            </button>
+            <button
+              type="button"
+              className={`btn ${mode === "punto" ? "active-reverse" : ""}`}
+              onClick={() => setMode("punto")}
+            >
+              {t("convert.modePunto")}
+            </button>
+            <button
+              type="button"
+              className={`btn ${mode === "binary" ? "active-forward" : ""}`}
+              onClick={() => setMode("binary")}
+            >
+              Binary
+            </button>
+            <button
+              type="button"
+              className={`btn ${mode === "morse" ? "active-reverse" : ""}`}
+              onClick={() => setMode("morse")}
+            >
+              Morse
+            </button>
+          </div>
+        )}
         {mode === "translit" && (
           <div className="row-actions">
             <button
@@ -656,33 +654,28 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
             </button>
           </div>
         )}
-        {mode !== "video-subs" && (
-          <div className="row-actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => void loadFile()}>
-              {busy ? t("convert.loading") : t("convert.file")}
-            </button>
-            <button type="button" className="btn" onClick={() => setInput("")}>
-              {t("convert.clear")}
-            </button>
-            <button type="button" className="btn" onClick={() => void copyOut()} disabled={!output}>
-              {t("convert.copy")}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => void saveResult()}
-              disabled={!output}
-            >
-              {mode === "ass-srt" ? t("convert.assSave") : t("convert.save")}
-            </button>
-          </div>
-        )}
+        <div className="row-actions">
+          <button type="button" className="btn" disabled={busy} onClick={() => void loadFile()}>
+            {busy ? t("convert.loading") : t("convert.file")}
+          </button>
+          <button type="button" className="btn" onClick={() => setInput("")}>
+            {t("convert.clear")}
+          </button>
+          <button type="button" className="btn" onClick={() => void copyOut()} disabled={!output}>
+            {t("convert.copy")}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => void saveResult()}
+            disabled={!output}
+          >
+            {mode === "ass-srt" ? t("convert.assSave") : t("convert.save")}
+          </button>
+        </div>
       </div>
 
-      {mode === "video-subs" ? (
-        <VideoSubsPanel />
-      ) : (
-        <>
+      <>
       {mode === "punto" && (
         <div className="tool-block">
           <p className="pane-title">{t("convert.puntoPair")}</p>
@@ -1109,8 +1102,7 @@ export function ConvertPage({ layout, assSrtPrefs, onAssSrtPrefsChange }: Props)
           </label>
         </div>
       </div>
-        </>
-      )}
+      </>
     </div>
   );
 }

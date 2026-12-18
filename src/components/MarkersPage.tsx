@@ -36,7 +36,7 @@ function basename(filePath: string): string {
   return parts[parts.length - 1] || filePath;
 }
 
-export function MarkersPage() {
+export function MarkersPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useLocale();
   const [doc, setDoc] = useState<MarkersDocument>(() => emptyMarkersDocument());
   const [filePath, setFilePath] = useState<string | null>(null);
@@ -447,10 +447,10 @@ export function MarkersPage() {
   };
 
   return (
-    <div className="page">
+    <div className={embedded ? "page subs-embedded" : "page"}>
       <div className="main-header">
         <div>
-          <h2>{t("markers.title")}</h2>
+          {!embedded && <h2>{t("markers.title")}</h2>}
           <p>{t("markers.lead")}</p>
         </div>
         <div className="row-actions">
@@ -481,7 +481,7 @@ export function MarkersPage() {
       </div>
 
       <div
-        className={`drop-zone${dragOver ? " is-over" : ""}`}
+        className={`convert-dropzone${dragOver ? " is-dragover" : ""}`}
         onDragEnter={(e) => {
           e.preventDefault();
           setDragOver(true);
